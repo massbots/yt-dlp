@@ -1362,6 +1362,13 @@ class TestYoutubeDL(unittest.TestCase):
         self.assertTrue(close_hook_called, 'Close hook was not called')
         self.assertTrue(close_hook_two_called, 'Close hook two was not called')
 
+    def test_x_json_errors_exception(self):
+        ydl = YoutubeDL({'quiet': True, 'ignoreerrors': True, 'x_json_errors': True})
+        lines = []
+        ydl.to_stderr = lambda message, only_once=False: lines.append(message)
+        ydl.report_error(ExtractorError('Requested format is not available', expected=True), tb=False)
+        self.assertEqual(json.loads(lines[0]), {'error': 'Requested format is not available', 'stage': 'preparing'})
+
 
 if __name__ == '__main__':
     unittest.main()
