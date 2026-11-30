@@ -1168,7 +1168,8 @@ class YoutubeDL:
         """
 
         if self.x_json_errors:
-            payload = {'error': message, 'stage': self.last_stage}
+            # download_with_info_file and others pass the exception itself; json.dumps cannot serialize it
+            payload = {'error': str(message), 'stage': self.last_stage}
             if self.last_stage:
                 payload['stage'] = self.last_stage
 
