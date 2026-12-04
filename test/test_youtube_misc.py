@@ -8,8 +8,12 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+from unittest.mock import patch
+
+from test.helper import FakeYDL
 from yt_dlp.extractor import YoutubeIE
 from yt_dlp.extractor.youtube._base import YoutubeBaseInfoExtractor
+from yt_dlp.utils import ExtractorError
 
 
 class TestYoutubeMisc(unittest.TestCase):
@@ -57,6 +61,37 @@ class TestYoutubeMisc(unittest.TestCase):
         # Small safety check to prevent "drift".
         for unit in YoutubeBaseInfoExtractor._RELATIVE_TIME_UNIT_MAP:
             self.assertIsNotNone(ert(f'1 {unit} ago'), f'unit {unit!r} did not parse')
+
+
+class TestYoutubeRejectLive(unittest.TestCase):
+    def _list_formats(self, video_details, reject_live):
+        params = {'extractor_args': {'youtube': {'reject_live': ['true']}}} if reject_live else {}
+        ie = YoutubeIE(FakeYDL(params))
+        with patch.object(ie, '_extract_formats_and_subtitles', return_value=iter([{}])) as extract:
+            try:
+                return ie._list_formats('xxxxxxxxxxx', [], [video_details], [], None)[1]
+            finally:
+                self.extract_called = extract.called
+
+    def test_rejects_live_before_formats(self):
+        with self.assertRaisesRegex(ExtractorError, 'Live streams are not supported') as cm:
+            self._list_formats({'isLive': True}, reject_live=True)
+        self.assertTrue(cm.exception.expected)
+        self.assertFalse(self.extract_called)
+
+    def test_live_allowed_by_default(self):
+        self.assertEqual(self._list_formats({'isLive': True}, reject_live=False), 'is_live')
+        self.assertTrue(self.extract_called)
+
+    def test_non_live_statuses_unaffected(self):
+        for details, status in (
+            ({'isUpcoming': True}, 'is_upcoming'),
+            ({'isPostLiveDvr': True}, 'post_live'),
+            ({'isLive': False, 'isLiveContent': True}, 'was_live'),
+            ({'isLive': False, 'isLiveContent': False}, 'not_live'),
+        ):
+            self.assertEqual(self._list_formats(details, reject_live=True), status)
+            self.assertTrue(self.extract_called)
 
 
 if __name__ == '__main__':

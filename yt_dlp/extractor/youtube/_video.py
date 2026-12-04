@@ -3889,6 +3889,9 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
                        else 'was_live' if live_content
                        else 'not_live' if False in (is_live, live_content)
                        else None)
+        # Raise before any manifest is requested: live formats are never wanted with reject_live
+        if live_status == 'is_live' and self._reject_live():
+            self._raise_live_not_supported(video_id)
         *formats, subtitles = self._extract_formats_and_subtitles(video_id, player_responses, player_url, live_status, duration)
         if all(f.get('has_drm') for f in formats):
             # If there are no formats that definitely don't have DRM, all have DRM
@@ -3896,6 +3899,13 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
                 f['has_drm'] = True
 
         return live_broadcast_details, live_status, formats, subtitles
+
+    def _reject_live(self):
+        return self._configuration_arg('reject_live', ['false'])[0] == 'true'
+
+    def _raise_live_not_supported(self, video_id):
+        # The message is matched by callers; keep it stable
+        raise ExtractorError('Live streams are not supported', video_id=video_id, expected=True)
 
     def _download_initial_data(self, video_id, webpage, webpage_client, webpage_ytcfg):
         initial_data = None
@@ -4064,6 +4074,8 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
                 'Some formats may not be available until processing is complete')
 
         if not formats:
+            if live_status == 'post_live' and self._reject_live():
+                self._raise_live_not_supported(video_id)
             if not self.get_param('allow_unplayable_formats') and traverse_obj(streaming_data, (..., 'licenseInfos')):
                 self.report_drm(video_id)
             pemr = get_first(
