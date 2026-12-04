@@ -565,6 +565,18 @@ class TestFormatSelection(unittest.TestCase):
 
 
 class TestYoutubeDL(unittest.TestCase):
+    def test_override_proxy_does_not_print_credentials(self):
+        ydl = FakeYDL({'proxy': 'http://user:orig@host:1'})
+        proxy = 'http://user:secret@host:2'
+        with patch.object(ydl, 'to_screen') as to_screen, patch.object(ydl, 'write_debug') as write_debug:
+            with ydl.override_proxy(proxy, 'Info extraction'):
+                self.assertEqual(ydl.params['proxy'], proxy)
+        self.assertEqual(ydl.params['proxy'], 'http://user:orig@host:1')
+        to_screen.assert_not_called()
+        logged = ' '.join(str(c) for c in write_debug.call_args_list)
+        self.assertIn('secret', logged)
+        self.assertIn('orig', logged)
+
     def test_subtitles(self):
         def s_formats(lang, autocaption=False):
             return [{
