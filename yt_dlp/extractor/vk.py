@@ -14,6 +14,7 @@ from ..utils import (
     ExtractorError,
     UserNotLive,
     clean_html,
+    determine_ext,
     get_element_by_class,
     get_element_html_by_id,
     int_or_none,
@@ -556,8 +557,9 @@ class VKIE(VKBaseIE):
                 })
 
         for sub in data.get('subs') or {}:
-            subtitles.setdefault(sub.get('lang', 'en'), []).append({
-                'ext': sub.get('title', '.srt').split('.')[-1],
+            # VK sends "title": null (and sometimes "lang": null) for some tracks.
+            subtitles.setdefault(sub.get('lang') or 'en', []).append({
+                'ext': determine_ext(sub.get('title') or '', 'srt'),
                 'url': url_or_none(sub.get('url')),
             })
 
